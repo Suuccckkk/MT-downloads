@@ -27,5 +27,12 @@ jobs:
           jq -e --arg version "$VERSION" --arg filename "$tag.exe" \
             '.version == $version and .filename == $filename and (.sha256 | test("^[a-f0-9]{64}$"))' latest.json
           echo "$(jq -r .sha256 latest.json)  $tag.exe" | sha256sum -c -
-          gh release upload "$tag" "$tag.exe" latest.json
+          files=("$tag.exe" latest.json)
+          zip="$tag-Windows-x64.zip"
+          if [[ -f "$zip" ]]; then
+            unzip -tq "$zip"
+            unzip -p "$zip" MT/MT.exe | cmp - "$tag.exe"
+            files+=("$zip")
+          fi
+          gh release upload "$tag" "${files[@]}"
           gh release edit "$tag" --draft=false --latest
