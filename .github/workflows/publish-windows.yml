@@ -1,0 +1,35 @@
+name: Publish MT Windows update
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Windows version staged on publish-mt-v<VERSION>'
+        required: true
+        default: '1.0.83'
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-windows.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ inputs.version || '1.0.83' }}
+    steps:
+      - name: Validate version
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+      - uses: actions/checkout@v4
+        with:
+          ref: publish-mt-v${{ env.VERSION }}
+      - name: Publish verified assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="MT-v$VERSION"
+          jq -e --arg version "$VERSION" --arg filename "$tag.exe" \
+            '.version == $version and .filename == $filename and (.sha256 | test("^[a-f0-9]{64}$"))' latest.json
+          echo "$(jq -r .sha256 latest.json)  $tag.exe" | sha256sum -c -
+          gh release upload "$tag" "$tag.exe" latest.json
+          gh release edit "$tag" --draft=false --latest
